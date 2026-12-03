@@ -1,4 +1,4 @@
-# Last modified: 2026-06-16--1348
+# Last modified: 2026-12-03--1402
 from PyQt6.QtCore import QObject, pyqtSignal, pyqtSlot, QTimer
 import config
 from safety_manager import SafetyManager
@@ -553,6 +553,13 @@ class CoffeeController(QObject):
     def _handle_warning(self, warning):
         self.logger.log_warning(warning)
         self.warningIssued.emit(warning)
+
+    @pyqtSlot(str)
+    def logTouchGuard(self, msg):
+        """Phantom-touch guard forensics: QML reports rejected start-taps and
+        storm lockouts here so the session log can be diffed against the
+        raw-touch black box (ui/rpi/touch_blackbox.py)."""
+        self.logger.log_warning(msg)
         
     def _handle_heater_change(self, heating):
         self.heatingStatusChanged.emit(heating)

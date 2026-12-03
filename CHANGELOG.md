@@ -13,6 +13,28 @@
 > - Store the active profile name in each brew_log so Shot History shows it (currently "—").
 > - **Pi undervoltage during Teensy flash / silvia restart** (low priority): brief brownouts drop the Pi off-network mid-flash. 5V cable + supply are good; stable during normal runtime, so not a real concern operationally. Likely USB-port inrush when the Teensy re-enumerates, not the rail. Flashing recovers fine. Investigate (vcgencmd get_throttled, try powering Teensy separately) only if it becomes disruptive.
 
+## Build 2026-12-03--1410 — Phantom-touch safeguards: raw-touch black box + start-tap guard
+
+**Context:** the machine has started pumping by itself 2–3 times over ~3 months with nobody touching the screen. Forensic audit before coding: the firmware **cannot** self-start the pump (pump states are only reachable via serial commands; IDLE re-asserts `safeOff()` — ENA LOW + PWM 0 — every loop pass; 10 s comm watchdog), and every pump start in the logs is a UI `CMD_SENT` line. Prime suspect: **phantom touches from the WCH `USB2IIC_CTP_CONTROL` capacitive panel**. Earlier "brew stopped itself at 46 s" fits the same mechanism.
+
+### Changes
+- **S3 — raw-touch black box** (`ui/rpi/touch_blackbox.py` + `touch-blackbox.service`, enabled on the Pi): passive no-grab evdev logger, one line per physical contact (duration + down/up coords) to `logs/touch/touch_events.log` (rotating 2 MB×5). Also logs USB re-enumeration of the touch controller and >5 s stuck contacts. Self-tested end-to-end with a synthetic uinput touchscreen (`touch_blackbox_selftest.py`): discovery, 120 ms contact tracking, device-loss all verified.
+- **S4 — TouchGuard** (`precision/TouchGuard.qml` singleton): gates **START actions only** — FLUSH-on, PRIME-start, STEAM-on, BREW, TAP TO START/REPLAY, REPLAY load, AUTOTUNE. Stops are **never** guarded. Two tests, invisible to a real finger: min contact 60 ms (phantoms are 1–2 scan frames), and a storm lockout (≥3 presses scattered >200 px within 700 ms → starts refused 2 s; same-spot stepper bursts don't trigger). Every rejection is logged (`TOUCH_GUARD` lines) for diffing against the black box. Fed by a passive `PointHandler` over the whole window; `PButton.guardStart` + state-aware bindings so e.g. PRIMING-confirm stays instant. 6 offscreen functional checks pass.
+- **Next ghost event reads itself:** raw touch + CMD_SENT → hardware phantom (→ physical fixes); CMD_SENT with no raw touch → software bug; pump with neither → firmware/electrical (ruled out by audit).
+- Side findings: Pi hit thermal throttling + soft temp limit within 2 h of boot (`throttled=0xe0000`) — worth a cooling look; `STATE_FLUSHING` has **no firmware timeout** (safeguard S1, offered, not yet requested); boot clock is stale (fake-hwclock) until NTP syncs, so early log timestamps each day are wrong.
+
+> [!warning] Testing Checklist
+> - [ ] Normal taps on FLUSH / PRIME / STEAM / BREW / TAP TO START feel unchanged (60 ms min-press is invisible)
+>   - Notes:
+> - [ ] Stop taps are instant and unguarded: FLUSH-off, PRIMING confirm, STEAM-off, tap-timer-to-stop
+>   - Notes:
+> - [ ] Rapid stepper taps (set-temp ±1°, dose ±0.5) never trigger the storm lockout
+>   - Notes:
+> - [ ] After a session, `logs/touch/touch_events.log` shows your real taps with plausible durations (~60–200 ms)
+>   - Notes:
+> - [ ] If a ghost start happens again: note the clock time — we diff touch_events.log vs the session log
+>   - Notes:
+
 ## Build 2026-06-16 → 07-06 — "Precision Instrument" redesign, functional replay, Settings/dose
 
 Large body of work on branch **`redesign-precision`** (see `git log master..redesign-precision` for the granular history). Highlights:

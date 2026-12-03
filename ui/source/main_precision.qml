@@ -1,4 +1,4 @@
-// Last modified: 2026-06-16--1722
+// Last modified: 2026-12-03--1402
 // Silvia Lever — "Precision Instrument" redesign root.
 // Reuses the existing CoffeeController backend; pure-UI rewrite of the screens
 // per UI.UX/.../Silvia Lever - Design Spec.md. 960x540 logical, 2x panel.
@@ -17,6 +17,10 @@ ApplicationWindow {
     visible: true
     color: Theme.bg
     title: "Silvia Lever"
+
+    // Phantom-touch guard wiring: rejections land in the session log, where
+    // they can be diffed against the raw-touch black box (touch_blackbox.py).
+    Component.onCompleted: TouchGuard.logFn = function(msg) { controller.logTouchGuard(msg) }
 
     // ── Live state (mirrors firmware via CoffeeController telemetry) ──────────
     property real brewTempActual: 25.0
@@ -233,6 +237,8 @@ ApplicationWindow {
                         btn1Text: "BREW"; btn1Variant: "primary"
                         btn2Text: "FLUSH"; btn2Variant: "plain"
                         btn2Active: window.flushActive          // text white→red while flushing
+                        btn1Guard: true                         // starts heating + brew flow
+                        btn2Guard: !window.flushActive          // guard FLUSH-on; stop stays instant
                         onMeterTapped: window.setpointPopup = "brew"
                         onBtn1: { window.replayArmed = false; controller.heatBrew(); stackView.push(brewScreen) }
                         onBtn2: { if (window.flushActive) { window.flushActive=false; controller.stopFlush() }
@@ -258,6 +264,9 @@ ApplicationWindow {
                         btn2Text: window.currentState === "PRIMING_STEAM" ? "PRIMING" : "PRIME"
                         btn2Variant: window.currentState === "PRIMING_STEAM" ? "alert"
                                      : (window.boilerPrimed ? "outline" : "plain")
+                        btn1Guard: !window.steamActive          // guard STEAM-on; stop stays instant
+                        // guard PRIME-start; while PRIMING the tap is primeDone (= stop) — never guarded
+                        btn2Guard: window.currentState !== "PRIMING_STEAM"
                         onMeterTapped: window.setpointPopup = "steam"
                         onBtn1: { if (window.steamActive) controller.stopSteam(); else controller.beginSteam() }
                         onBtn2: { if (window.currentState === "PRIMING_STEAM") controller.primeDone()
@@ -265,6 +274,18 @@ ApplicationWindow {
                     }
                 }
             }
+        }
+    }
+
+    // ═══ PHANTOM-TOUCH STORM FEED ═══════════════════════════════════════════════
+    // PointHandler takes only a passive grab: it observes every press anywhere
+    // on screen without interfering with any MouseArea. Feeds TouchGuard's
+    // storm detector (scattered multi-press bursts = phantom storm).
+    Item {
+        anchors.fill: parent
+        z: 9999
+        PointHandler {
+            onActiveChanged: if (active) TouchGuard.notePress(point.position.x, point.position.y)
         }
     }
 
@@ -434,7 +455,14 @@ ApplicationWindow {
                 visible: window.currentState === "HEATING_BREW"
                 z: 30
                 MouseArea { anchors.fill: parent
-                            onClicked: window.replayArmed ? controller.beginReplay() : controller.beginBrew() }
+                            property double _pressT: 0
+                            onPressed: _pressT = Date.now()
+                            onClicked: {
+                                // Phantom-touch guard: this tap starts the pump.
+                                if (!TouchGuard.allowStart(Date.now() - _pressT,
+                                                           window.replayArmed ? "TAP TO REPLAY" : "TAP TO START")) return
+                                window.replayArmed ? controller.beginReplay() : controller.beginBrew()
+                            } }
                 Rectangle {
                     anchors.centerIn: parent
                     width: startCol.width + 80; height: startCol.height + 48
@@ -689,7 +717,11 @@ ApplicationWindow {
                         MouseArea {
                             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                             implicitWidth: replayRow.width; implicitHeight: 24
+                            property double _pressT: 0
+                            onPressed: _pressT = Date.now()
                             onClicked: {
+                                // Phantom-touch guard: loadReplay sends START_BREW (heating flow).
+                                if (!TouchGuard.allowStart(Date.now() - _pressT, "REPLAY LOAD")) return
                                 controller.loadReplay(histRoot.sel)
                                 window.replayArmed = true
                                 window.replayLabel = histRoot.shot ? (histRoot.shot.date + " · " + histRoot.shot.time) : ""
@@ -806,7 +838,7 @@ ApplicationWindow {
                 Column {
                     spacing: 12
                     Overline { text: "PID — thermoblock autotune" }
-                    PButton { width: 232; text: "AUTOTUNE"; variant: "primary"; onClicked: autotuneOverlay.start() }
+                    PButton { width: 232; text: "AUTOTUNE"; variant: "primary"; guardStart: true; onClicked: autotuneOverlay.start() }
                 }
             }
         }

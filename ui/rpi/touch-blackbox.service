@@ -1,0 +1,16 @@
+# Last modified: 2026-12-03--1402
+# Raw-touch forensic logger (phantom-touch investigation).
+# Install:  sudo cp touch-blackbox.service /etc/systemd/system/
+#           sudo systemctl daemon-reload && sudo systemctl enable --now touch-blackbox
+[Unit]
+Description=Silvia raw-touch black box (phantom-touch forensics)
+After=multi-user.target
+
+[Service]
+User=gram
+ExecStart=/usr/bin/python3 /home/gram/silvia-lever/ui/rpi/touch_blackbox.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

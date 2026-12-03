@@ -1,3 +1,4 @@
+// Last modified: 2026-12-03--1402
 // Precision button — height 72, radius 4, label 22/600/tracking 1.
 // variant: "plain"   — hairline outline, white text
 //          "primary" — ghost fill, white text
@@ -18,6 +19,10 @@ Item {
     // accidental double-tap can't toggle a latching button (FLUSH on→off).
     property int debounceMs: 450
     property double _lastClickMs: 0
+    // Phantom-touch guard: set true while a tap on this button would START
+    // something (pump/heater). Never set it on a stop/confirm state.
+    property bool guardStart: false
+    property double _pressT: 0
     signal clicked()
 
     implicitWidth: 150
@@ -66,9 +71,11 @@ Item {
     MouseArea {
         anchors.fill: parent
         enabled: root.enabledLook
+        onPressed: root._pressT = Date.now()
         onClicked: {
             var now = Date.now()
             if (now - root._lastClickMs < root.debounceMs) return   // swallow bounce
+            if (root.guardStart && !TouchGuard.allowStart(now - root._pressT, root.text)) return
             root._lastClickMs = now
             root.clicked()
         }

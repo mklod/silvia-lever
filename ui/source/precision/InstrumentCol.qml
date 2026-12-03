@@ -1,3 +1,4 @@
+// Last modified: 2026-12-03--1402
 // Home instrument column: ColumnMeter + readout (hero numeral + SET) + 2 buttons.
 // `mirrored` puts the meter on the outer (right) edge and right-aligns text.
 import QtQuick
@@ -18,6 +19,9 @@ Item {
     property string btn2Text: ""
     property string btn2Variant: "plain"
     property bool btn2Active: false
+    // Phantom-touch guard pass-through (true while the tap would START something)
+    property bool btn1Guard: false
+    property bool btn2Guard: false
 
     signal meterTapped()
     signal btn1()
@@ -97,7 +101,7 @@ Item {
         anchors.right: mirrored ? meter.left : undefined
         anchors.rightMargin: mirrored ? 22 : 0
         spacing: 14
-        PButton { text: root.btn1Text; variant: root.btn1Variant; active: root.btn1Active; onClicked: root.btn1() }
-        PButton { text: root.btn2Text; variant: root.btn2Variant; active: root.btn2Active; onClicked: root.btn2() }
+        PButton { text: root.btn1Text; variant: root.btn1Variant; active: root.btn1Active; guardStart: root.btn1Guard; onClicked: root.btn1() }
+        PButton { text: root.btn2Text; variant: root.btn2Variant; active: root.btn2Active; guardStart: root.btn2Guard; onClicked: root.btn2() }
     }
 }
