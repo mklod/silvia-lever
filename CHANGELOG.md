@@ -13,6 +13,26 @@
 > - Store the active profile name in each brew_log so Shot History shows it (currently "—").
 > - **Pi undervoltage during Teensy flash / silvia restart** (low priority): brief brownouts drop the Pi off-network mid-flash. 5V cable + supply are good; stable during normal runtime, so not a real concern operationally. Likely USB-port inrush when the Teensy re-enumerates, not the rail. Flashing recovers fine. Investigate (vcgencmd get_throttled, try powering Teensy separately) only if it becomes disruptive.
 
+## Build 2026-12-03--1511 — One-tap FLUSH & PRIME: auto-stop at measured routine durations
+
+**Flashed.** Both ops are fixed-duration rituals (log mining, n=325 flush / n=158 prime over ~3 months): cup-warm flush 11–18 s (median ~15), boiler prime 12–15 s (median ~13, reaction-inclusive). Now one tap starts the op and the firmware stops it itself — convenience, and it closes the S1 safety gap (FLUSHING previously had **no** timeout; a phantom-touch or dead-UI flush could run forever).
+
+### Changes
+- **Firmware:** `FLUSH_AUTO_STOP_MS 15000` / `PRIME_AUTO_STOP_MS 14000` (config.h). FLUSHING auto-stop = exact STOP semantics (`INFO:FLUSH_AUTO_DONE`); PRIMING_STEAM auto-done = exact PRIME_DONE semantics — pump off, V1 low, `boilerPrimed=true`, IDLE (`INFO:PRIME_AUTO_DONE`). Manual early stop/confirm unchanged; 120 s prime safety watchdog retained. New commands `SET_FLUSH_AUTO_MS` / `SET_PRIME_AUTO_MS` (0 disables, 120 s clamp).
+- **UI:** durations live in `settings.json` (`flush_auto_s: 15.0`, `prime_auto_s: 14.0`) and are pushed to firmware on connect alongside the setpoint restore — **tuning never needs a reflash**, just edit the json. FLUSH button on-state now tracks real machine state (clears when firmware ends the flush).
+- Verified: flash RC=0, boot log shows `Restored auto-stop: FLUSH 15000ms PRIME 14000ms` → `OK:FLUSH_AUTO_MS 15000` / `OK:PRIME_AUTO_MS 14000`.
+- **Note:** the reflash rebooted the Teensy — heaters are back to their ON-at-boot default (the pre-flash "heaters off" tap was RAM state).
+
+> [!warning] Testing Checklist
+> - [ ] Tap FLUSH, hands off — stops by itself at ~15 s, button text returns white
+>   - Notes:
+> - [ ] Tap PRIME, hands off — stops at ~14 s with boiler at overflow, button shows primed outline
+>   - Notes:
+> - [ ] Durations feel right? If not: edit `flush_auto_s` / `prime_auto_s` in settings.json (seconds) and restart UI — no reflash
+>   - Notes:
+> - [ ] Manual early stop still instant (tap FLUSH again / tap PRIMING)
+>   - Notes:
+
 ## Build 2026-12-03--1410 — Phantom-touch safeguards: raw-touch black box + start-tap guard
 
 **Context:** the machine has started pumping by itself 2–3 times over ~3 months with nobody touching the screen. Forensic audit before coding: the firmware **cannot** self-start the pump (pump states are only reachable via serial commands; IDLE re-asserts `safeOff()` — ENA LOW + PWM 0 — every loop pass; 10 s comm watchdog), and every pump start in the logs is a UI `CMD_SENT` line. Prime suspect: **phantom touches from the WCH `USB2IIC_CTP_CONTROL` capacitive panel**. Earlier "brew stopped itself at 46 s" fits the same mechanism.

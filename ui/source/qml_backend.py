@@ -775,6 +775,15 @@ class CoffeeController(QObject):
             self.logger.log_command(
                 f"Restored setpoints: BREW {self._brew_target_temp} "
                 f"STEAM {self._steam_target_temp}")
+            # Flush/prime auto-stop durations (seconds in settings.json,
+            # ms on the wire). Edit settings.json to tune — no reflash needed.
+            saved = self.settings_manager.load_settings()
+            flush_ms = int(float(saved.get("flush_auto_s", 15.0)) * 1000)
+            prime_ms = int(float(saved.get("prime_auto_s", 14.0)) * 1000)
+            self.serial.send_command(f"SET_FLUSH_AUTO_MS {flush_ms}")
+            self.serial.send_command(f"SET_PRIME_AUTO_MS {prime_ms}")
+            self.logger.log_command(
+                f"Restored auto-stop: FLUSH {flush_ms}ms PRIME {prime_ms}ms")
 
     def _apply_heaters_off(self):
         """DEV: force heaters OFF on startup (unattended-reboot safety)."""

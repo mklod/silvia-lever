@@ -1,3 +1,4 @@
+# Last modified: 2026-12-03--1410
 import json
 import os
 
@@ -9,6 +10,8 @@ class SettingsManager:
             "steam_temp": 121.11,   # 250 °F
             "scale_cal": 420.0,   # NAU7802 single calibration factor
             "dose": 20.0,         # grams in the basket — drives brew RATIO
+            "flush_auto_s": 15.0, # one-tap flush auto-stop (measured cup-warm median)
+            "prime_auto_s": 14.0, # one-tap boiler-prime auto-stop (measured median)
             "profiles": []
         }
     

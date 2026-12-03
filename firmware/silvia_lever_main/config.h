@@ -89,6 +89,18 @@
 // never sends confirmation (e.g. disconnected). Set generously.
 #define PRIME_SAFETY_TIMEOUT_MS  120000   // 2 minutes hard abort
 
+// ─── Flush / Prime auto-stop (one-tap routine ops) ───────────────────────────
+// Measured from 3 months of session logs (post-50%-PWM-cap era): the cup-warm
+// flush runs 11–18 s (median ~15); the boiler prime tap lands 12–15 s after
+// start (median ~13, and that includes seeing overflow + reaction time). With
+// these, one tap starts the op and the firmware stops it at the routine
+// duration — convenience AND the safety cap that keeps a phantom-touch or
+// dead-UI flush from running forever. 0 disables. Runtime-tunable without a
+// reflash via SET_FLUSH_AUTO_MS / SET_PRIME_AUTO_MS — the UI pushes the
+// values from settings.json (flush_auto_s / prime_auto_s) on connect.
+#define FLUSH_AUTO_STOP_MS  15000
+#define PRIME_AUTO_STOP_MS  14000
+
 // ─── Heater PWM ──────────────────────────────────────────────────────────────
 // Used by the steam boiler thermostat (PID drives brew heater directly).
 #define HEATER_PWM_FULL  255

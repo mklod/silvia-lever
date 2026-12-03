@@ -35,6 +35,9 @@ ApplicationWindow {
     property string brewTime: "00:00"
     property bool steamActive: false
     property bool flushActive: false
+    // Firmware can end FLUSHING on its own now (auto-stop timer) — keep the
+    // FLUSH button's local on-state in sync with the real machine state.
+    onCurrentStateChanged: if (currentState !== "FLUSHING") flushActive = false
     property bool scalesSettled: false
     property bool scalesTared: false
     property real brewTargetTemp: 93.0

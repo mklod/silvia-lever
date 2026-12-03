@@ -1,4 +1,4 @@
-// Last modified: 2026-06-01--1730
+// Last modified: 2026-12-03--1410
 /*
  * Silvia Lever Coffee Machine Controller
  * Hardware revision: dual PT1000 (MAX31865), dual SSR heaters,
@@ -286,8 +286,13 @@ const uint8_t AUTOTUNE_CYCLES = 5;       // full cycles to sample (skip first 2 
 const uint8_t AUTOTUNE_WARMUP = 2;
 const unsigned long AUTOTUNE_TIMEOUT_MS = 1500000UL;  // 25 min hard cap
 
-// Auto-prime timing
+// Auto-prime / auto-flush timing
 unsigned long primeStartTime    = 0;
+unsigned long flushStartTime    = 0;
+// Auto-stop durations (0 = disabled); defaults from config, UI may override
+// via SET_FLUSH_AUTO_MS / SET_PRIME_AUTO_MS (pushed from settings.json).
+unsigned long gFlushAutoMs      = FLUSH_AUTO_STOP_MS;
+unsigned long gPrimeAutoMs      = PRIME_AUTO_STOP_MS;
 
 // Communication watchdog
 unsigned long lastCommandTime   = 0;
@@ -470,6 +475,7 @@ void processSerialCommands() {
   else if (cmd == "START_FLUSH") {
     if (sys.state == STATE_IDLE) {
       sys.state = STATE_FLUSHING;
+      flushStartTime = millis();               // auto-stop timer
       setValve(VALVE_PUMP_PIN, false);         // V1 LOW = pump → thermoblock
       setValve(VALVE_THERMOBLOCK_PIN, false);  // V2 LOW = thermoblock → drain
       Serial.println("OK:FLUSH_STARTED");
@@ -687,6 +693,16 @@ void processSerialCommands() {
   else if (cmd == "PING") {
     Serial.println("PONG");
   }
+  else if (cmd.startsWith("SET_FLUSH_AUTO_MS ")) {
+    long v = cmd.substring(18).toInt();
+    gFlushAutoMs = (unsigned long)constrain(v, 0L, 120000L);
+    Serial.print("OK:FLUSH_AUTO_MS "); Serial.println(gFlushAutoMs);
+  }
+  else if (cmd.startsWith("SET_PRIME_AUTO_MS ")) {
+    long v = cmd.substring(18).toInt();
+    gPrimeAutoMs = (unsigned long)constrain(v, 0L, 120000L);
+    Serial.print("OK:PRIME_AUTO_MS "); Serial.println(gPrimeAutoMs);
+  }
   else if (cmd.startsWith("SET_HEATERS_ENABLE ")) {
     int v = cmd.substring(19).toInt();
     sys.heatersEnabled = (v != 0);
@@ -859,6 +875,18 @@ void updateSystemLogic() {
       setValve(VALVE_THERMOBLOCK_PIN, false);
       digitalWrite(PUMP_ENA_PIN, HIGH);
       analogWrite(PUMP_PWM_PIN, PUMP_PWM_QUIET);   // 65% — noise cap
+      // Auto-done: boiler fill takes the same ~13 s every time (measured);
+      // stop at gPrimeAutoMs with the exact PRIME_DONE effect — one-tap prime.
+      // User can still confirm earlier via PRIME_DONE as before.
+      if (gPrimeAutoMs > 0 && millis() - primeStartTime >= gPrimeAutoMs) {
+        digitalWrite(PUMP_ENA_PIN, LOW);
+        analogWrite(PUMP_PWM_PIN, 0);
+        setValve(VALVE_PUMP_PIN, false);
+        sys.boilerPrimed = true;
+        sys.state = STATE_IDLE;
+        Serial.println("INFO:PRIME_AUTO_DONE");
+        break;
+      }
       // Safety watchdog
       if (millis() - primeStartTime >= PRIME_SAFETY_TIMEOUT_MS) {
         digitalWrite(PUMP_ENA_PIN, LOW);
@@ -922,6 +950,13 @@ void updateSystemLogic() {
       // so the pump still builds to OPV-crack pressure (4 mm gears reach 12+
       // bar at low flow even at ~2 V control) — it just builds a bit slower.
       analogWrite(PUMP_PWM_PIN, PUMP_PWM_QUIET);
+      // Auto-stop at the measured cup-warm duration — one-tap flush, and the
+      // safety cap that keeps a phantom-touch/dead-UI flush from running
+      // forever (FLUSHING previously had NO timeout). Same effect as STOP.
+      if (gFlushAutoMs > 0 && millis() - flushStartTime >= gFlushAutoMs) {
+        stopCurrentOperation();
+        Serial.println("INFO:FLUSH_AUTO_DONE");
+      }
       break;
 
     case STATE_IDLE:
