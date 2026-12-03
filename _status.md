@@ -8,7 +8,8 @@
 - **Log mining replaced the stopwatch:** n=325 flushes / n=158 primes over ~3 months — cup-warm flush 11–18 s (med ~15), boiler prime 12–15 s (med ~13, reaction-inclusive). One tap now starts the op; firmware stops it at the routine duration. Also closes the S1 standing offer (FLUSHING had no timeout).
 - **Firmware** (flashed, RC=0): FLUSH auto-stop = STOP semantics at `gFlushAutoMs`; PRIME auto-done = PRIME_DONE semantics (boilerPrimed=true) at `gPrimeAutoMs`; defaults 15 s/14 s (config.h); new `SET_FLUSH_AUTO_MS`/`SET_PRIME_AUTO_MS` commands; prime 120 s watchdog kept.
 - **UI:** `flush_auto_s`/`prime_auto_s` in settings.json pushed on connect (tune without reflash); FLUSH button on-state syncs to real state via `onCurrentStateChanged`. Verified live: `Restored auto-stop: FLUSH 15000ms PRIME 14000ms` → both `OK:` acks.
-- **Note:** reflash rebooted the Teensy → heaters back to ON-default (user's pre-flash heaters-off tap was RAM state). User testing one-tap flush/prime live.
+- **Note:** reflash rebooted the Teensy → heaters back to ON-default (user's pre-flash heaters-off tap was RAM state).
+- **Live test result:** "pretty good" — prime trimmed 14 s → **12 s** via settings.json + UI restart (no reflash; the designed tuning path worked). Firmware acked `OK:PRIME_AUTO_MS 12000`. Flush stays 15 s. Repo defaults synced.
 
 ## Session 2026-12-03 (14:10) — Ghost pump starts: forensics + safeguards (touch black box + start-tap guard)
 - **Problem:** machine started pumping with no human taps, 2–3× over ~3 months. **Audit result:** firmware cannot self-start the pump (states only via serial commands; IDLE re-asserts `safeOff()` every loop; 10 s comm watchdog; ENA optoisolator gates electrical noise) and every pump start in 4 days of logs pairs with a UI `CMD_SENT` → the ghosts are commands the UI really sent, i.e. **phantom touches on the WCH USB capacitive panel** (user concurs; heat/steam ruled out by user).

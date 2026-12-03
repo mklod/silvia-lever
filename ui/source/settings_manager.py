@@ -11,7 +11,7 @@ class SettingsManager:
             "scale_cal": 420.0,   # NAU7802 single calibration factor
             "dose": 20.0,         # grams in the basket — drives brew RATIO
             "flush_auto_s": 15.0, # one-tap flush auto-stop (measured cup-warm median)
-            "prime_auto_s": 14.0, # one-tap boiler-prime auto-stop (measured median)
+            "prime_auto_s": 12.0, # one-tap boiler-prime auto-stop (live-tuned 2026-12-03)
             "profiles": []
         }
     

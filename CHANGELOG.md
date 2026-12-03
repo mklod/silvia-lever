@@ -21,6 +21,7 @@
 - **Firmware:** `FLUSH_AUTO_STOP_MS 15000` / `PRIME_AUTO_STOP_MS 14000` (config.h). FLUSHING auto-stop = exact STOP semantics (`INFO:FLUSH_AUTO_DONE`); PRIMING_STEAM auto-done = exact PRIME_DONE semantics — pump off, V1 low, `boilerPrimed=true`, IDLE (`INFO:PRIME_AUTO_DONE`). Manual early stop/confirm unchanged; 120 s prime safety watchdog retained. New commands `SET_FLUSH_AUTO_MS` / `SET_PRIME_AUTO_MS` (0 disables, 120 s clamp).
 - **UI:** durations live in `settings.json` (`flush_auto_s: 15.0`, `prime_auto_s: 14.0`) and are pushed to firmware on connect alongside the setpoint restore — **tuning never needs a reflash**, just edit the json. FLUSH button on-state now tracks real machine state (clears when firmware ends the flush).
 - Verified: flash RC=0, boot log shows `Restored auto-stop: FLUSH 15000ms PRIME 14000ms` → `OK:FLUSH_AUTO_MS 15000` / `OK:PRIME_AUTO_MS 14000`.
+- **Live-tuned after user test:** prime 14 s → **12 s** ("pretty good but -2s for the prime") — changed in settings.json + restart only, no reflash (exactly the designed tuning path). Repo defaults synced. Flush 15 s confirmed good.
 - **Note:** the reflash rebooted the Teensy — heaters are back to their ON-at-boot default (the pre-flash "heaters off" tap was RAM state).
 
 > [!warning] Testing Checklist

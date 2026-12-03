@@ -99,7 +99,7 @@
 // reflash via SET_FLUSH_AUTO_MS / SET_PRIME_AUTO_MS — the UI pushes the
 // values from settings.json (flush_auto_s / prime_auto_s) on connect.
 #define FLUSH_AUTO_STOP_MS  15000
-#define PRIME_AUTO_STOP_MS  14000
+#define PRIME_AUTO_STOP_MS  12000   // live-tuned from 14 s (2026-12-03, user test)
 
 // ─── Heater PWM ──────────────────────────────────────────────────────────────
 // Used by the steam boiler thermostat (PID drives brew heater directly).
